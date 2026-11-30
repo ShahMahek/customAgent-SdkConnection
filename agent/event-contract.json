@@ -1,0 +1,18 @@
+{
+  "type": "event",
+  "name": "MeetingBriefRequest",
+  "value": {
+    "task": "client_meeting_brief",
+    "accountId": "SF-ACC-0120",
+    "meetingId": "LO-CAL2",
+    "options": {
+      "accountSnapshot": true,
+      "dealsAndDiscounts": true,
+      "openCases": true,
+      "materialsToBring": true,
+      "scorecard": false,
+      "backorders": false
+    },
+    "demoToday": "2026-10-07"
+  }
+}

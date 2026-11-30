@@ -1,0 +1,292 @@
+kind: AdaptiveDialog
+beginDialog:
+  kind: OnRedirect
+  id: main
+  actions:
+    - kind: BeginDialog
+      id: getMeeting
+      dialog: cr36c_AtlasMeetingBriefAssistant.action.SharePoint-Getitems
+      output:
+        binding:
+          value: Topic.MeetingRows
+
+    - kind: ConditionGroup
+      id: ifNeedAccount
+      conditions:
+        - id: needAccount
+          condition: =Global.OptAccountSnapshot || Global.OptScorecard
+          actions:
+            - kind: BeginDialog
+              id: getAccount
+              dialog: cr36c_AtlasMeetingBriefAssistant.action.SharePoint-Getitems_R0p
+              output:
+                binding:
+                  value: Topic.AccountRows
+
+    - kind: ConditionGroup
+      id: ifNeedDeals
+      conditions:
+        - id: needDeals
+          condition: =Global.OptDealsAndDiscounts || Global.OptMaterialsToBring
+          actions:
+            - kind: BeginDialog
+              id: getDeals
+              dialog: cr36c_AtlasMeetingBriefAssistant.action.SharePoint-Getitems_Cjy
+              output:
+                binding:
+                  value: Topic.DealRows
+
+    - kind: ConditionGroup
+      id: ifNeedCases
+      conditions:
+        - id: needCases
+          condition: =Global.OptOpenCases
+          actions:
+            - kind: BeginDialog
+              id: getCases
+              dialog: cr36c_AtlasMeetingBriefAssistant.action.SharePoint-Getitems_QAN
+              output:
+                binding:
+                  value: Topic.CaseRows
+
+    - kind: ConditionGroup
+      id: ifNeedAssets
+      conditions:
+        - id: needAssets
+          condition: =Global.OptMaterialsToBring
+          actions:
+            - kind: BeginDialog
+              id: getAssets
+              dialog: cr36c_AtlasMeetingBriefAssistant.action.SharePoint-Getitems_vIt
+              output:
+                binding:
+                  value: Topic.AssetRows
+
+    - kind: ConditionGroup
+      id: ifNeedScorecard
+      conditions:
+        - id: needScorecard
+          condition: =Global.OptScorecard
+          actions:
+            - kind: BeginDialog
+              id: getScorecard
+              dialog: cr36c_AtlasMeetingBriefAssistant.action.SharePoint-Getitems_IGE
+              output:
+                binding:
+                  value: Topic.ScorecardRows
+
+    - kind: ConditionGroup
+      id: ifNeedBackorders
+      conditions:
+        - id: needBackorders
+          condition: =Global.OptBackorders
+          actions:
+            - kind: BeginDialog
+              id: getBackorders
+              dialog: cr36c_AtlasMeetingBriefAssistant.action.SharePoint-Getitems_OEh
+              output:
+                binding:
+                  value: Topic.BackorderRows
+
+    - kind: SetVariable
+      id: setM
+      variable: Topic.M
+      value: =First(Topic.MeetingRows)
+
+    - kind: SetVariable
+      id: setA
+      variable: Topic.A
+      value: =If(Global.OptAccountSnapshot || Global.OptScorecard, First(Topic.AccountRows))
+
+    - kind: SetVariable
+      id: setThisDeal
+      variable: Topic.ThisDeal
+      value: =If(Global.OptDealsAndDiscounts || Global.OptMaterialsToBring, LookUp(Topic.DealRows, field_1 = Topic.M.field_14))
+
+    - kind: SetVariable
+      id: setOtherDeals
+      variable: Topic.OtherDeals
+      value: =If(Global.OptDealsAndDiscounts, Sort(Filter(Topic.DealRows, field_7 = "Yes" && field_1 <> Topic.M.field_14), field_9))
+
+    - kind: SetVariable
+      id: setMaterials
+      variable: Topic.Materials
+      value: =If(Global.OptMaterialsToBring, Sort(Filter(Topic.AssetRows, field_5 = Topic.ThisDeal.field_4), If(field_3 = "Line sheet", 0, 1)))
+
+    - kind: SetVariable
+      id: setScoreRow
+      variable: Topic.ScoreRow
+      value: =If(Global.OptScorecard, First(Sort(Topic.ScorecardRows, field_4, SortOrder.Descending)))
+
+    - kind: SetVariable
+      id: setTxtAccount
+      variable: Topic.TxtAccount
+      value: |-
+        =If(!Global.OptAccountSnapshot, "",
+          IsBlank(Topic.A), "Not found in Atlas data.",
+          "- Client: " & Topic.A.field_2 & " (" & Global.BriefAccountId & ")" & Char(10) &
+          "- Tier: " & Topic.A.field_6 & Char(10) &
+          "- Channel: " & Topic.A.field_4 & Char(10) &
+          "- Owner: " & Topic.A.field_8 & Char(10) &
+          "- Rating: " & Topic.A.field_7)
+
+    - kind: SetVariable
+      id: setTxtThisDeal
+      variable: Topic.TxtThisDeal
+      value: |-
+        =If(!Global.OptDealsAndDiscounts, "",
+          IsBlank(Topic.ThisDeal), "No deal is linked to this meeting. Not found in Atlas data.",
+          "- Deal: " & Topic.ThisDeal.field_1 & " – " & Topic.ThisDeal.field_2 & Char(10) &
+          "- Value: $" & Text(Value(Topic.ThisDeal.field_8), "#,##0") & Char(10) &
+          "- Stage: " & Topic.ThisDeal.field_6 & Char(10) &
+          "- Closes: " & Text(DateValue(Topic.ThisDeal.field_9), "d mmm yyyy") & Char(10) &
+          "- Next step: " & If(IsBlank(Topic.ThisDeal.field_14) || Topic.ThisDeal.field_14 = "", "None", Topic.ThisDeal.field_14) &
+          If(IsBlank(Topic.ThisDeal.field_12) || Topic.ThisDeal.field_12 = "" || StartsWith(Topic.ThisDeal.field_12, "No discount"), "",
+            Char(10) & "- Discount: " & Topic.ThisDeal.field_11 &
+            If(StartsWith(Topic.ThisDeal.field_12, "Approved"),
+              "% discount approved" &
+              If(IsBlank(Topic.ThisDeal.field_13) || Topic.ThisDeal.field_13 = "", "", " by " & Topic.ThisDeal.field_13) &
+              If(Topic.ThisDeal.field_12 = "Approved", "", " (" & Trim(Substitute(Topic.ThisDeal.field_12, "Approved - ", "")) & ")"),
+            StartsWith(Topic.ThisDeal.field_12, "Pending - exceeds"),
+              "% discount waiting for approval: " & Trim(Substitute(Topic.ThisDeal.field_12, "Pending - ", "")),
+            StartsWith(Topic.ThisDeal.field_12, "Pending"),
+              "% discount waiting for approval from " & Trim(Substitute(Topic.ThisDeal.field_12, "Pending - ", "")),
+              "% discount – " & Topic.ThisDeal.field_12)))
+
+    - kind: SetVariable
+      id: setTxtOtherDeals
+      variable: Topic.TxtOtherDeals
+      value: |-
+        =If(!Global.OptDealsAndDiscounts, "",
+          CountRows(Topic.OtherDeals) = 0, "None",
+          Concat(Topic.OtherDeals,
+            "- " & field_1 & " " &
+            If(IsBlank(Topic.M.field_16) || Topic.M.field_16 = "", field_2, Substitute(field_2, Topic.M.field_16 & " ", "")) &
+            " – " & field_6 & ", $" & Text(Value(field_8), "#,##0") &
+            ", closes " & Text(DateValue(field_9), "d mmm yyyy") &
+            If(IsBlank(field_12) || field_12 = "" || StartsWith(field_12, "No discount"), "",
+              "; " & field_11 &
+              If(StartsWith(field_12, "Approved"),
+                "% discount approved" & If(IsBlank(field_13) || field_13 = "", "", " by " & field_13) &
+                If(field_12 = "Approved", "", " (" & Trim(Substitute(field_12, "Approved - ", "")) & ")"),
+                If(StartsWith(field_12, "Pending - exceeds"),
+                  "% discount waiting for approval: " & Trim(Substitute(field_12, "Pending - ", "")),
+                StartsWith(field_12, "Pending"),
+                  "% discount waiting for approval from " & Trim(Substitute(field_12, "Pending - ", "")),
+                  "% discount – " & field_12))),
+            Char(10)))
+
+    - kind: SetVariable
+      id: setTxtCases
+      variable: Topic.TxtCases
+      value: |-
+        =If(!Global.OptOpenCases, "",
+          CountRows(Topic.CaseRows) = 0, "None",
+          Concat(Topic.CaseRows,
+            "- " & field_2 & " " & field_5 & " – " & field_7 & ", " & field_6 &
+            " priority, SLA due " & Text(DateValue(field_10), "d mmm yyyy"),
+            Char(10)))
+
+    - kind: SetVariable
+      id: setTxtMaterials
+      variable: Topic.TxtMaterials
+      value: |-
+        =If(!Global.OptMaterialsToBring, "",
+          IsBlank(Topic.ThisDeal), "No deal is linked to this meeting, so there is no division to match materials.",
+          CountRows(Topic.Materials) = 0, "Not found in Atlas data.",
+          Concat(Topic.Materials,
+            "- " & field_2 & " (" & field_3 & ", " & Lower(field_7) & ", asset " & field_1 & ")",
+            Char(10)))
+
+    - kind: SetVariable
+      id: setTxtScorecard
+      variable: Topic.TxtScorecard
+      value: |-
+        =If(!Global.OptScorecard, "",
+          !IsBlank(Topic.ScoreRow),
+          Topic.ScoreRow.field_4 & ": score " & Topic.ScoreRow.field_13 & " (" & Topic.ScoreRow.field_14 &
+          "), on-time " & Topic.ScoreRow.field_5 & "%, fill rate " & Topic.ScoreRow.field_6 &
+          "%, chargebacks $" & Text(Value(Topic.ScoreRow.field_10), "#,##0") & ". " & Topic.ScoreRow.field_15,
+          If(!IsBlank(Topic.A) && !IsBlank(Topic.A.field_11) && Topic.A.field_11 <> "",
+            "Score " & Topic.A.field_10 & " (" & Topic.A.field_11 & ").",
+            "Not found in Atlas data."))
+
+    - kind: SetVariable
+      id: setTxtBackorders
+      variable: Topic.TxtBackorders
+      value: |-
+        =If(!Global.OptBackorders, "",
+          CountRows(Topic.BackorderRows) = 0, "Not found in Atlas data.",
+          CountRows(Topic.BackorderRows) & " order lines on backorder, " &
+          Text(Sum(Topic.BackorderRows, Value(field_7)), "#,##0") & " units (e.g. " &
+          Concat(FirstN(Topic.BackorderRows, 3), field_1 & " " & field_4, ", ") & ").")
+
+    - kind: SetVariable
+      id: setTxtTalking
+      variable: Topic.TxtTalking
+      value: |-
+        =Concat(
+          FirstN(
+            Filter(
+              Table(
+                {t: If(IsBlank(Topic.ThisDeal) || Topic.ThisDeal.field_7 <> "Yes", "",
+                  "Move " & Topic.ThisDeal.field_1 & " forward: " & Topic.ThisDeal.field_14 &
+                  If(EndsWith(Topic.ThisDeal.field_14, "."), "", "."))},
+                {t: If(Global.OptDealsAndDiscounts &&
+                      CountRows(Filter(Topic.DealRows, field_7 = "Yes" && StartsWith(field_12, "Pending"))) > 0,
+                  "Do not confirm discounts still waiting for approval: " &
+                  Concat(Filter(Topic.DealRows, field_7 = "Yes" && StartsWith(field_12, "Pending")),
+                    field_1 & " (" & field_11 & "%)", ", ") & ".", "")},
+                {t: If(Global.OptMaterialsToBring && CountRows(Topic.Materials) > 0,
+                  "Walk the buyer through " & First(Topic.Materials).field_2 & ".", "")},
+                {t: If(Global.OptOpenCases && CountRows(Topic.CaseRows) > 0,
+                  "Acknowledge " & CountRows(Topic.CaseRows) & " open case(s) before discussing new orders.", "")}
+              ),
+              t <> ""),
+            3),
+          "- " & t, Char(10))
+
+    - kind: SendActivity
+      id: sendBrief
+      activity:
+        attachments:
+          - kind: AdaptiveCardTemplate
+            cardContent: |-
+              ={
+                type: "AdaptiveCard",
+                '$schema': "http://adaptivecards.io/schemas/adaptive-card.json",
+                version: "1.5",
+                body: Filter(
+                  Table(
+                    {show: true, type: "TextBlock", text: "CLIENT MEETING BRIEF", wrap: true, size: "Small", weight: "Bolder", color: "Accent", spacing: "None", separator: false},
+                    {show: true, type: "TextBlock", text: Topic.M.field_2, wrap: true, size: "Large", weight: "Bolder", color: "Default", spacing: "Small", separator: false},
+                    {show: true, type: "TextBlock", text: "**When:** " & Topic.M.field_6 & Char(10) & Char(10) & "**Organizer:** " & Topic.M.field_8 & Char(10) & Char(10) & "**Client attendees:** " & If(IsBlank(Topic.M.field_11) || Topic.M.field_11 = "", "None listed", Topic.M.field_11) & Char(10) & Char(10) & "**Location:** " & Topic.M.field_12, wrap: true, size: "Default", weight: "Default", color: "Default", spacing: "Medium", separator: false},
+
+                    {show: Global.OptAccountSnapshot, type: "TextBlock", text: "Account snapshot", wrap: true, size: "Medium", weight: "Bolder", color: "Default", spacing: "Large", separator: true},
+                    {show: Global.OptAccountSnapshot, type: "TextBlock", text: Topic.TxtAccount, wrap: true, size: "Default", weight: "Default", color: "Default", spacing: "Small", separator: false},
+
+                    {show: Global.OptDealsAndDiscounts, type: "TextBlock", text: "This deal", wrap: true, size: "Medium", weight: "Bolder", color: "Default", spacing: "Large", separator: true},
+                    {show: Global.OptDealsAndDiscounts, type: "TextBlock", text: Topic.TxtThisDeal, wrap: true, size: "Default", weight: "Default", color: "Default", spacing: "Small", separator: false},
+                    {show: Global.OptDealsAndDiscounts, type: "TextBlock", text: "Other open deals and pending discounts", wrap: true, size: "Medium", weight: "Bolder", color: "Default", spacing: "Large", separator: true},
+                    {show: Global.OptDealsAndDiscounts, type: "TextBlock", text: Topic.TxtOtherDeals, wrap: true, size: "Default", weight: "Default", color: "Default", spacing: "Small", separator: false},
+
+                    {show: Global.OptOpenCases, type: "TextBlock", text: "Open cases", wrap: true, size: "Medium", weight: "Bolder", color: "Default", spacing: "Large", separator: true},
+                    {show: Global.OptOpenCases, type: "TextBlock", text: Topic.TxtCases, wrap: true, size: "Default", weight: "Default", color: "Default", spacing: "Small", separator: false},
+
+                    {show: Global.OptMaterialsToBring, type: "TextBlock", text: "What to bring", wrap: true, size: "Medium", weight: "Bolder", color: "Default", spacing: "Large", separator: true},
+                    {show: Global.OptMaterialsToBring, type: "TextBlock", text: Topic.TxtMaterials, wrap: true, size: "Default", weight: "Default", color: "Default", spacing: "Small", separator: false},
+
+                    {show: Global.OptScorecard, type: "TextBlock", text: "Retailer scorecard", wrap: true, size: "Medium", weight: "Bolder", color: "Default", spacing: "Large", separator: true},
+                    {show: Global.OptScorecard, type: "TextBlock", text: Topic.TxtScorecard, wrap: true, size: "Default", weight: "Default", color: "Default", spacing: "Small", separator: false},
+
+                    {show: Global.OptBackorders, type: "TextBlock", text: "Backorders", wrap: true, size: "Medium", weight: "Bolder", color: "Default", spacing: "Large", separator: true},
+                    {show: Global.OptBackorders, type: "TextBlock", text: Topic.TxtBackorders, wrap: true, size: "Default", weight: "Default", color: "Default", spacing: "Small", separator: false},
+
+                    {show: Topic.TxtTalking <> "", type: "TextBlock", text: "Suggested talking points", wrap: true, size: "Medium", weight: "Bolder", color: "Default", spacing: "Large", separator: true},
+                    {show: Topic.TxtTalking <> "", type: "TextBlock", text: Topic.TxtTalking, wrap: true, size: "Default", weight: "Default", color: "Default", spacing: "Small", separator: false}
+                  ),
+                  show)
+              }
+
+    - kind: EndConversation
+      id: endConversation

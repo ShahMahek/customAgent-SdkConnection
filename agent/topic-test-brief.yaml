@@ -1,0 +1,92 @@
+kind: AdaptiveDialog
+modelDescription: "Developer test only. Use this topic only when the user types test brief, optionally followed by one meeting ID (for example cb-cal1, lo-cal2, yh-cal1) or one of the words halcyon, megamart, brightway or basic. It prepares a sample meeting brief from Atlas data."
+beginDialog:
+  kind: OnRecognizedIntent
+  id: main
+  intent: {}
+  actions:
+    - kind: SetVariable
+      id: setToken
+      variable: Topic.Token
+      value: =Trim(Last(Split(Trim(Lower(System.Activity.Text)), " ")).Value)
+
+    - kind: SetVariable
+      id: setPick
+      variable: Topic.Pick
+      value: |-
+        =LookUp(
+          Table(
+            {k: "cb-cal5", m: "CB-CAL5", a: "SF-ACC-0096"},
+            {k: "cal3", m: "CAL3", a: "SF-ACC-0005"},
+            {k: "cb-cal1", m: "CB-CAL1", a: "SF-ACC-0166"},
+            {k: "cb-cal8", m: "CB-CAL8", a: "SF-ACC-0020"},
+            {k: "cb-cal2", m: "CB-CAL2", a: "SF-ACC-0029"},
+            {k: "lo-cal3", m: "LO-CAL3", a: "SF-ACC-0029"},
+            {k: "cb-cal4", m: "CB-CAL4", a: "SF-ACC-0024"},
+            {k: "cb-cal7", m: "CB-CAL7", a: "SF-ACC-0216"},
+            {k: "cb-cal6", m: "CB-CAL6", a: "SF-ACC-0134"},
+            {k: "cb-cal3", m: "CB-CAL3", a: "SF-ACC-0059"},
+            {k: "cal4", m: "CAL4", a: "SF-ACC-0002"},
+            {k: "cb-cal9", m: "CB-CAL9", a: "SF-ACC-0002"},
+            {k: "cal1", m: "CAL1", a: "SF-ACC-0001"},
+            {k: "yh-cal1", m: "YH-CAL1", a: "SF-ACC-0001"},
+            {k: "lo-cal2", m: "LO-CAL2", a: "SF-ACC-0120"},
+            {k: "rs-cal2", m: "RS-CAL2", a: "SF-ACC-0244"},
+            {k: "halcyon", m: "CB-CAL9", a: "SF-ACC-0002"},
+            {k: "megamart", m: "YH-CAL1", a: "SF-ACC-0001"},
+            {k: "brightway", m: "CB-CAL5", a: "SF-ACC-0096"},
+            {k: "basic", m: "LO-CAL2", a: "SF-ACC-0120"}
+          ),
+          k = Topic.Token)
+
+    - kind: SetVariable
+      id: setAccount
+      variable: Global.BriefAccountId
+      value: =If(IsBlank(Topic.Pick), "SF-ACC-0120", Topic.Pick.a)
+
+    - kind: SetVariable
+      id: setMeeting
+      variable: Global.BriefMeetingId
+      value: =If(IsBlank(Topic.Pick), "LO-CAL2", Topic.Pick.m)
+
+    - kind: SetVariable
+      id: setMode
+      variable: Topic.Mode
+      value: =If(Topic.Token = "basic", "basic", IsBlank(Topic.Pick) || Topic.Token = "lo-cal2", "default", "all")
+
+    - kind: SetVariable
+      id: setOpt1
+      variable: Global.OptAccountSnapshot
+      value: =Topic.Mode <> "basic"
+
+    - kind: SetVariable
+      id: setOpt2
+      variable: Global.OptDealsAndDiscounts
+      value: =true
+
+    - kind: SetVariable
+      id: setOpt3
+      variable: Global.OptOpenCases
+      value: =Topic.Mode <> "basic"
+
+    - kind: SetVariable
+      id: setOpt4
+      variable: Global.OptMaterialsToBring
+      value: =Topic.Mode <> "basic"
+
+    - kind: SetVariable
+      id: setOpt5
+      variable: Global.OptScorecard
+      value: =Topic.Mode = "all"
+
+    - kind: SetVariable
+      id: setOpt6
+      variable: Global.OptBackorders
+      value: =Topic.Mode = "all"
+
+    - kind: BeginDialog
+      id: goBuildBrief
+      dialog: cr36c_AtlasMeetingBriefAssistant.topic.Buildbrief
+
+inputType: {}
+outputType: {}

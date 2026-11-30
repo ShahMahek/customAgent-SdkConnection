@@ -1,0 +1,45 @@
+# ---------------------------------------------------------------------------
+# Client Meeting Brief – files that must NOT go to Git
+# ---------------------------------------------------------------------------
+
+# Secrets and real settings (client secret, tenant/app IDs). Only the *.example templates are committed.
+.env
+.env.*
+!.env.example
+!.env.local.example
+
+# Python backend (api/)
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+api/logs/
+
+# Next.js wizard (web/) – also covered by web/.gitignore
+node_modules/
+.next/
+out/
+build/
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Certificates / keys
+*.pem
+*.pfx
+*.key
+
+# Editors and operating system
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini

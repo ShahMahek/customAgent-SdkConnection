@@ -1,0 +1,444 @@
+==========================================================================================
+  CLIENT MEETING BRIEF – PROJECT EXPLANATION (in simple words)
+==========================================================================================
+
+Who this is for: anyone who wants to understand what this project does and how it works,
+without needing a technical background. Technical words are explained the first time they
+appear.
+
+
+------------------------------------------------------------------------------------------
+ 1. WHAT IS THIS PROJECT? (one minute version)
+------------------------------------------------------------------------------------------
+
+Atlas Apparel is a (demo) clothing wholesaler. Its account managers sell clothing ranges
+to shops such as Silverline Marketplace, Halcyon Stores and MegaMart.
+
+Before every client meeting, an account manager needs to be prepared: Who am I meeting?
+Which deals are open? Which discounts are still waiting for approval? Any complaints?
+What should I bring? Normally this takes 30–60 minutes of searching in different places.
+
+This project is a small web app (a "wizard") where the account manager:
+   1. signs in with their Microsoft work account,
+   2. picks a client and a meeting,
+   3. ticks what the brief should include,
+   4. clicks "Generate brief",
+and about 6 seconds later gets a ONE-PAGE MEETING BRIEF, prepared by a Microsoft
+Copilot Studio "agent" from the company's data in SharePoint.
+
+The user never types a question or chats. They only click.
+
+
+------------------------------------------------------------------------------------------
+ 2. THE BIG PICTURE – A RESTAURANT
+------------------------------------------------------------------------------------------
+
+Think of the whole system as a restaurant:
+
+   The WIZARD (website)      = the menu and the table. The customer chooses.
+   The BACKEND (Python)      = the waiter. Takes the order to the kitchen, brings food back.
+   The AGENT (Copilot Studio)= the chef. Follows the recipe and prepares the dish (the brief).
+   SHAREPOINT                = the pantry. All ingredients (data) are stored there.
+   MICROSOFT ENTRA ID        = the security guard at the door. Checks who you are and what
+                               you are allowed to do.
+
+   You ──► Wizard ──► Backend ──► Agent ──► SharePoint data
+   You ◄── Wizard ◄── Backend ◄── Agent  (the finished brief)
+
+
+------------------------------------------------------------------------------------------
+ 3. WHICH SCENARIO DOES IT COVER?
+------------------------------------------------------------------------------------------
+
+Main test scenario – "SAL-01" (from the Atlas demo dataset's test questions):
+
+   The account manager Chloe Bennett says:
+   "Prep me for the Silverline line review on the 20th."
+
+   In the wizard she picks: Silverline Marketplace -> meeting LO-CAL2 (20 Oct 2026).
+
+   The brief tells her:
+   - Meeting: 20 Oct 2026, 14:00–15:00 New York time, set up by Liam Osei, buyer attending.
+   - Client: Tier C (smaller customer), Off-Price, owner Chloe Bennett, rating Cold.
+   - This deal: SF-OPP-0904, $120,470, stage "Line Review", closes 17 Nov 2026,
+     next step "Send line sheet and confirm style selection".
+   - Other open deals: 4 more. One 12% discount is approved; 10% and 15% are STILL
+     WAITING for the VP (and CFO) -> she must not promise those.
+   - Open complaints (cases): none.
+   - What to bring: the approved line sheet for the Layering range (listed first).
+   - 2–3 suggested talking points.
+
+All 16 meetings for all 13 clients were also tested and match the original data, covering:
+   - meetings with a deal and meetings without a deal,
+   - a deal that is already closed (Closed Won),
+   - clients with two meetings (the "this deal" changes per meeting),
+   - clients with very similar names (e.g. "Coastal Outfitters" vs "Coastal Outfitters
+     Unit 166") – always matched by exact ID, never by name,
+   - all 10 kinds of discount status (approved, approved within the manager's own
+     authority, pending VP / CFO / Chief Commercial Officer, no discount, ...),
+   - scorecard and backorders present and missing ("Not found in Atlas data"),
+   - different time zones (New York, Kolkata) kept exactly as in the meeting invite.
+
+"Today" for the demo data is 7 October 2026 (the dataset is set in that time).
+
+
+------------------------------------------------------------------------------------------
+ 4. THE PARTS, ONE BY ONE
+------------------------------------------------------------------------------------------
+
+ 4.1 THE DATA – SharePoint (the pantry)
+ --------------------------------------
+ Where: https://actyr.sharepoint.com/sites/AtlasSite  (company space "actyr")
+
+ 7 LISTS (like Excel tables):
+   Atlas_Meetings        16 client meetings (time, organizer, attendees, linked deal)
+   Atlas_Accounts        250 clients (tier, channel, owner, rating)
+   Atlas_Opportunities   1,000 deals (stage, amount, close date, discount + approval)
+   Atlas_Cases           826 customer-service cases (open or closed)
+   Atlas_ApprovedAssets  10 sales materials (line sheets, decks; approved for buyers?)
+   Atlas_Scorecard       12 retailer scorecard rows (on-time %, fill rate, score)
+   Atlas_Backorders      1,000 order lines (which are waiting for stock)
+
+ 1 LIBRARY (a folder of documents): "Atlas Documents" – 11 PDFs (line sheets, account
+   plans, discount policy, ...).
+
+ The data was cleaned before upload: e.g. a clear "IsOpen = Yes/No" on deals and cases,
+ a "Division" on materials so the right line sheet can be found, the meeting time kept as
+ text so SharePoint does not shift the time zone, and each meeting linked to the exact
+ client ID. All columns were uploaded as plain text so SharePoint does not misread them.
+ "Indexes" were added on the ID columns (like the index pages of a book) so lookups stay
+ fast even when the lists grow.
+
+
+ 4.2 THE AGENT – Microsoft Copilot Studio (the chef)
+ ---------------------------------------------------
+ What is an "agent"? A smart assistant that Microsoft hosts for us. We gave it a job
+ description, things it may read, tools it may use and step-by-step procedures.
+
+ Name: "Atlas Meeting Brief Assistant" – type "Standard" (follows our fixed steps, so the
+ brief is the same every time and testing in the test pane is free).
+
+ a) INSTRUCTIONS – its job description in plain English, e.g. "use only Atlas data",
+    "never guess numbers", "look things up by exact ID, never by name".
+
+ b) SETTINGS – web search OFF, general knowledge OFF, file upload OFF, premium extras OFF
+    (so it cannot invent things and does not cost extra). Sign-in: "Authenticate with
+    Microsoft" (it works as the signed-in person).
+
+ c) KNOWLEDGE – its reading library: the "Atlas Documents" PDFs, linked live (not copied).
+    The brief does not use it today; it is there for typed questions and future tasks.
+
+ d) TOOLS – its hands. A "tool" is an action that fetches exact data. We have 7 tools,
+    all "SharePoint – Get items", each locked to ONE list:
+
+       Tool                        Reads list            Picks rows where (filter)
+       Get meeting                 Atlas_Meetings        MeetingId = chosen meeting
+       Get account                 Atlas_Accounts        Client ID = chosen client
+       Get deals for account       Atlas_Opportunities   Client ID = chosen client
+       Get open cases for account  Atlas_Cases           Client ID = chosen client AND open
+       Get approved assets         Atlas_ApprovedAssets  Approved for buyers = Yes
+       Get scorecard               Atlas_Scorecard       Client ID = chosen client
+       Get backorders              Atlas_Backorders      Client ID = chosen client AND
+                                                         Status = Backorder
+
+    Why tools and not "knowledge" for the lists? Knowledge SEARCHES like Google and could
+    mix up similar client names. Tools fetch EXACT rows by ID – always precise.
+
+    How each tool is set up:
+    - site and list are FIXED (the agent cannot wander to other sites or lists),
+    - the filter is a small formula that uses the client/meeting chosen in the wizard
+      (SharePoint secretly named the columns field_1, field_2, ... when the lists were
+      created from files, so the filters use those names),
+    - "End user credentials" – it reads SharePoint AS THE SIGNED-IN PERSON,
+    - "Only when referenced by topics" – the agent cannot call it on its own,
+    - "Top Count 5000" on the bigger lists so large clients are never cut off.
+
+ e) TOPICS – its procedures ("when X happens, do A, then B, then C"). We have 3:
+
+       Prepare meeting brief  Starts when the wizard sends its request (an "event" called
+                              MeetingBriefRequest). Reads the client, meeting and ticked
+                              options from it, then jumps to "Build brief".
+       Build brief            Does the real work (see below), sends ONE card, and ends the
+                              conversation (so nothing extra runs and no extra credits).
+       Test brief             For free testing only: typing "test brief <meeting id>" in
+                              Copilot Studio's test pane fills in sample values and runs
+                              the same "Build brief". It is switched OFF when published.
+
+    What "Build brief" does, step by step:
+       1. Runs ONLY the tools needed for the ticked sections (meeting always; scorecard
+          only if ticked; etc.) – saves time and credits.
+       2. Finds "this deal" (the one linked to the meeting) and the other open deals.
+       3. Picks materials of the same division as the deal, line sheet first.
+       4. Writes each section as text (e.g. "10% discount waiting for approval from VP").
+       5. Writes 2–3 talking points using only these facts.
+       6. Puts everything into one "Adaptive Card" (a formatted page Microsoft agents use)
+          showing only the ticked sections, then ends the conversation.
+
+    The topics were written as text and pasted into Copilot Studio's "code editor"
+    (faster, fewer mistakes, and the project keeps a copy: agent/topic-build-brief.yaml
+    and agent/topic-test-brief.yaml).
+
+ f) PUBLISHED – the wizard can only talk to the published version of the agent.
+
+
+ 4.3 THE SECURITY GUARD – Microsoft Entra ID (app registration "Atlas Meeting Brief")
+ -----------------------------------------------------------------------------------
+ An "app registration" is the app's ID card in the company's Microsoft account system.
+ Without it, Microsoft would not let the app sign people in or call Copilot Studio.
+
+ What it contains:
+   - Who may sign in: only accounts of this company (single tenant).
+   - Where Microsoft returns after sign-in: http://localhost:3000.
+   - A "pass" for our own backend called "access_as_user".
+   - Permissions (all read-only or "act as the user"):
+       User.Read                       – sign in and show your name
+       CopilotStudio.Copilots.Invoke   – let the backend call the agent for you
+       Sites.Read.All (admin approved) – let the backend READ the SharePoint lists for the
+                                         client/meeting dropdowns, as you
+   - A "client secret" – the backend's password (kept only in api/.env, never in the
+     browser, valid until 26 May 2027).
+
+
+ 4.4 THE WIZARD – the website you see (web folder)
+ ------------------------------------------------
+ Built with Next.js + TypeScript (a popular way to build websites).
+
+ Screens:
+   Sign-in page   "Sign in with Microsoft"
+   Step 1 Task    "Prepare a client meeting brief"
+   Step 2         Client & meeting – a searchable client list and meeting cards with the
+                  date, "Upcoming"/"Past" and the linked deal. Loaded LIVE from SharePoint.
+   Step 3         Options – six switches (account, deals, cases, materials, scorecard,
+                  backorders).
+   Step 4         Review – a summary, then "Generate brief".
+   Step 5         The brief – Copy, Print / Save as PDF, Change options, Generate again.
+   Top bar        A green "Connected to Copilot Studio" light, your name, Sign out.
+   Works on laptop and phone.
+
+
+ 4.5 THE BACKEND – the waiter (api folder)
+ ----------------------------------------
+ Built with Python + FastAPI (a popular way to build web services). It:
+   - checks every request comes from a signed-in user of this company,
+   - swaps the user's pass for a Copilot Studio pass or a SharePoint pass FOR THE SAME USER
+     (called "On-Behalf-Of" – see section 6),
+   - reads the client/meeting lists from SharePoint for the dropdowns,
+   - talks to the agent using Microsoft's official "Microsoft 365 Agents SDK" (an SDK is
+     a ready-made toolkit from Microsoft – here the "bridge" between our app and the agent),
+   - checks the agent's answer and gives clear messages if something goes wrong.
+
+
+------------------------------------------------------------------------------------------
+ 5. WHAT HAPPENS WHEN YOU USE IT – START TO END
+------------------------------------------------------------------------------------------
+
+   1. You open http://localhost:3000 and click "Sign in with Microsoft".
+      Microsoft checks your account and gives the wizard a PASS (valid ~1 hour, renewed
+      automatically in the background). Your password never reaches our app.
+
+   2. The wizard asks the backend "/api/connection-check".
+      The backend checks with Microsoft that you may use Copilot Studio -> green light.
+      (Free. The agent is not called.)
+
+   3. You click Next to Step 2. The wizard asks the backend "/api/clients".
+      The backend reads Atlas_Meetings + Atlas_Accounts from SharePoint AS YOU and returns
+      the 13 clients with their 16 meetings. "Upcoming"/"Past" is worked out from each
+      meeting's date versus "today". (Free.)
+
+   4. You pick a client, a meeting and the options, review, and click "Generate brief".
+      The wizard sends "/api/brief" with the client ID, meeting ID and options.
+
+   5. The backend checks the meeting really belongs to that client, gets a Copilot Studio
+      pass for you, and through the Agents SDK sends ONE event "MeetingBriefRequest" to the
+      published agent. (This is the step that uses Copilot Credits.)
+
+   6. In Copilot Studio: "Prepare meeting brief" reads the request -> "Build brief" runs the
+      needed tools on SharePoint as you -> builds the card -> ends.
+
+   7. FIRST TIME ONLY: before using your SharePoint access, Microsoft asks you once
+      "Connect to continue – Allow?". The wizard shows this card as "One-time permission
+      needed". You click Allow, the wizard sends "/api/brief/consent", the agent continues
+      in the same conversation and returns the brief. Microsoft remembers your answer, so
+      it never asks again. (Our app never clicks Allow for you.)
+
+   8. The wizard shows the brief. Pending discounts are highlighted in amber, approved ones
+      in green. Copy or print it.
+
+   Sign out: signs you out of this app only (your Microsoft login in the browser stays), so
+   signing back in does not need your password.
+
+
+------------------------------------------------------------------------------------------
+ 6. "ON-BEHALF-OF" – THE BADGE SWAP (the one tricky idea)
+------------------------------------------------------------------------------------------
+
+   When you sign in, the wizard gets Badge A: "This is Chloe – valid ONLY for the Atlas
+   backend".
+
+   The backend needs to open other doors (Copilot Studio, SharePoint). Badge A does not
+   open them. So the backend goes to Microsoft's security desk with Badge A + its own
+   password (the client secret) and asks:
+       "Please give me a badge for Copilot Studio, for the SAME user."
+   Microsoft checks everything and gives Badge B: "This is still Chloe – valid for
+   Copilot Studio". Same for SharePoint (Badge C).
+
+   Why: the agent and the dropdowns then see ONLY what Chloe is allowed to see, and the
+   powerful badges B and C never leave the backend (safer than keeping them in the
+   browser).
+
+
+------------------------------------------------------------------------------------------
+ 7. THE API CALLS (the "messages" between wizard and backend)
+------------------------------------------------------------------------------------------
+
+   Call                         When                          What it does                Cost
+   login.microsoftonline.com    sign-in / pass renewal        Microsoft gives the pass    free
+     .../token                  (browser -> Microsoft)
+   GET  /api/health             server check                  "backend is running"        free
+   GET  /api/connection-check   page opens                    can you use Copilot Studio? free
+   GET  /api/clients            Step 2 opens                  live clients + meetings     free
+   POST /api/brief              "Generate brief"              asks the agent for a brief  CREDITS
+   POST /api/brief/consent      you click Allow (once)        continues that same brief   (same brief)
+
+   Every call to our backend carries your pass ("Authorization: Bearer ..."). "Bearer"
+   means "whoever carries this pass may enter" – that is why passes are never shared.
+
+   FastAPI also shows an automatic list of these calls at http://localhost:8000/docs
+
+
+------------------------------------------------------------------------------------------
+ 8. COST
+------------------------------------------------------------------------------------------
+
+   FREE: building and testing the agent in Copilot Studio's test pane (Standard agent),
+         publishing, the app registration, sign-in, reading SharePoint for the dropdowns,
+         steps 1–4 of the wizard.
+   COSTS COPILOT CREDITS: each "Generate brief" (the published agent runs).
+   Estimate per brief: about 1 credit (best case) up to about 26–36 credits (if each tool
+   call is counted) – roughly $0.01 to $0.36. Only tools needed for ticked sections run,
+   and the agent writes no AI text for the brief, which keeps it cheap.
+   Exact usage: Power Platform admin center -> Licensing -> Copilot Studio -> Copilot
+   Credits consumption (needs admin access; shows up after a few hours to a day).
+
+
+------------------------------------------------------------------------------------------
+ 9. VERSIONS USED (everything)
+------------------------------------------------------------------------------------------
+
+ Computer / tools
+   Windows Server 2022, VS Code, Chrome
+   Python 3.12.10
+   Node.js 22.21.1, npm 10.9.4
+
+ Website (web folder)
+   Next.js 15.5.29            the website framework
+   React 19.1.10              the screen-building library used by Next.js
+   TypeScript 5.9.3           JavaScript with type checking
+   @azure/msal-browser 4.26.1 Microsoft sign-in library for the browser (MSAL)
+   @azure/msal-react 3.0.21   MSAL helpers for React
+   adaptivecards 3.0.6        draws the Adaptive Card (the brief) on screen
+   ESLint 9.39.5 + eslint-config-next 15.5.29   code-quality checks
+   (security: known-vulnerable versions were upgraded; "npm audit" showed 0 issues)
+
+ Backend (api folder)
+   FastAPI 0.165.0                              the web-service framework
+   Uvicorn 0.54.0                               the server that runs FastAPI
+   Pydantic 2.14.4, pydantic-settings 2.16.3    checks data and reads settings
+   python-dotenv 1.2.4                          reads the .env settings file
+   MSAL (Python) 1.39.0                         Microsoft sign-in library ("On-Behalf-Of")
+   httpx 0.28.1                                 calls Microsoft Graph (SharePoint)
+   microsoft-agents-copilotstudio-client 1.9.0  Microsoft 365 Agents SDK – Copilot Studio
+                                                client (with microsoft-agents-activity
+                                                1.9.0, microsoft-agents-hosting-core 1.9.0)
+   pytest 9.2.0                                 automatic tests
+
+ Microsoft services
+   Microsoft Copilot Studio – "Agent – Standard", Default environment of the actyr tenant,
+     schema name cr36c_AtlasMeetingBriefAssistant (model shown: GPT Chat Latest; the brief
+     itself uses fixed rules, not AI writing)
+   SharePoint Online – site AtlasSite (7 lists + 1 document library)
+   Microsoft Entra ID – app registration "Atlas Meeting Brief"
+   Microsoft Graph API v1.0 – reading the lists for the dropdowns
+   Power Platform API – calling the agent (CopilotStudio.Copilots.Invoke)
+
+
+------------------------------------------------------------------------------------------
+ 10. THE PROJECT FOLDER
+------------------------------------------------------------------------------------------
+
+   meeting-brief-wizard/
+   ├── README.md                 how to run it, short technical summary
+   ├── Project Explanation.txt   this file
+   ├── web/                      the wizard (Next.js + TypeScript)
+   │   ├── src/components/       screens: AuthProvider (sign-in), Wizard (steps),
+   │   │                         BriefCard (draws the brief), steps/ (each step)
+   │   ├── src/lib/              api.ts (calls to the backend), config, types
+   │   └── .env.local            IDs for sign-in (no secrets)
+   ├── api/                      the backend (Python + FastAPI)
+   │   ├── app/main.py           the API calls (endpoints)
+   │   ├── app/auth.py           sign-in checks + badge swap (On-Behalf-Of)
+   │   ├── app/data.py           live client/meeting lists from SharePoint
+   │   ├── app/copilot_agent.py  talks to the agent with the Agents SDK (+ consent step)
+   │   ├── app/models.py         the shape of requests and answers
+   │   ├── tests/test_api.py     25 automatic tests (use a fake agent, no credits)
+   │   └── .env                  IDs + the client secret (keep private!)
+   ├── agent/                    the Copilot Studio agent's source
+   │   ├── instructions.md       how the agent is set up (settings, tools, topics)
+   │   ├── topic-build-brief.yaml / topic-test-brief.yaml   topic code to paste
+   │   └── event-contract.json   the exact request the wizard sends to the agent
+   └── tests/                    expected briefs: SAL-01 and all 16 meetings
+
+
+------------------------------------------------------------------------------------------
+ 11. HOW TO RUN IT (two terminals)
+------------------------------------------------------------------------------------------
+
+   Terminal 1 – backend:
+      cd C:\Mahek\CustomAgent\meeting-brief-wizard\api
+      .\.venv\Scripts\python -m uvicorn app.main:app --reload --port 8000
+
+   Terminal 2 – wizard:
+      cd C:\Mahek\CustomAgent\meeting-brief-wizard\web
+      npm run dev
+
+   Then open http://localhost:3000 and sign in with a work account of the actyr company.
+
+
+------------------------------------------------------------------------------------------
+ 12. HOW IT WAS TESTED
+------------------------------------------------------------------------------------------
+
+   - All 16 meetings in Copilot Studio's test pane (free), each compared with the original
+     data (tests/all-meetings-expected.md).
+   - The "only needed tools" behaviour (wizard defaults, deals only, all options).
+   - 25 automatic backend tests (sign-in rules, wrong client/meeting, consent step, agent
+     errors, live SharePoint list reading, upcoming/past dates) – with a fake agent.
+   - First real brief from the wizard through the published agent: SAL-01, ~6 seconds,
+     identical to the expected answer.
+
+
+------------------------------------------------------------------------------------------
+ 13. HOW THIS MATCHES THE PLAN (Part B, Approach 2, Option A)
+------------------------------------------------------------------------------------------
+
+   Plan: our own UI + a custom Copilot Studio agent (Standard) + Microsoft 365 Agents SDK,
+   one "MeetingBriefRequest" event in, one card out, user signs in and the agent reads data
+   as that user.  ->  Built exactly so.
+   One deliberate choice: the plan mentioned the SDK's JavaScript version in the browser;
+   we use its Python version in the backend (chosen stack). Same Microsoft SDK, and safer,
+   because the Copilot Studio pass never reaches the browser.
+
+
+------------------------------------------------------------------------------------------
+ 14. GOOD TO KNOW / NEXT STEPS
+------------------------------------------------------------------------------------------
+
+   - Demo date: "today" = 7 Oct 2026 (DEMO_TODAY in api/.env, and one line in the agent's
+     instructions). For real data: clear DEMO_TODAY and remove that line.
+   - The client secret expires 26 May 2027 – create a new one before then.
+   - Each new user sees the one-time "Allow" card on their first brief.
+   - For real (production) use: host the wizard and backend with HTTPS (not localhost),
+     keep the secret in Azure Key Vault, add logging/monitoring.
+   - Check real credit usage per brief in the Power Platform admin center.
+
+==========================================================================================
