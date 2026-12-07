@@ -7,7 +7,6 @@ The lists were created from CSV files, so SharePoint gave the columns internal n
 field_1, field_2. Column display names (MeetingId, AccountExternalId, ...) are mapped to those
 internal names by reading the list's columns, so nothing depends on the field_N numbering.
 """
-import time
 from urllib.parse import urlparse
 
 import httpx
@@ -19,7 +18,6 @@ from .config import get_settings
 from .models import Client, ClientsResponse, Meeting, User
 
 GRAPH = "https://graph.microsoft.com/v1.0"
-_cache: dict[str, tuple[float, ClientsResponse]] = {}   # per user, short-lived
 
 
 async def _get(http: httpx.AsyncClient, url: str) -> dict:
@@ -65,15 +63,9 @@ def is_past(start: str, today: str) -> bool:
 
 async def load_clients(user: User) -> ClientsResponse:
     s = get_settings()
-    # Swap the user's pass first, on every request: Microsoft rejects an expired or invalid pass here,
-    # so the short-lived memory below is only ever used for a verified user. (MSAL reuses the swapped
-    # pass while it is valid, so this is cheap.)
+    # Swap the user's pass on every request (Microsoft rejects an expired or invalid pass here).
+    # Always read live from SharePoint: no copy is kept between requests.
     token = await run_in_threadpool(graph_token_for, user)
-
-    key = user.email or user.token or ""
-    hit = _cache.get(key)
-    if hit and time.monotonic() - hit[0] < s.dropdown_cache_seconds:
-        return hit[1]
 
     async with httpx.AsyncClient(headers={"Authorization": f"Bearer {token}"}, timeout=30) as http:
         site_id = await _site_id(http)
@@ -98,7 +90,6 @@ async def load_clients(user: User) -> ClientsResponse:
         ))
 
     result = ClientsResponse(demoToday=today, clients=sorted(clients.values(), key=lambda c: c.name))
-    _cache[key] = (time.monotonic(), result)
     return result
 
 

@@ -37,7 +37,6 @@ class Settings(BaseSettings):
     sharepoint_site_url: str = "https://actyr.sharepoint.com/sites/AtlasSite"
     meetings_list: str = "Atlas_Meetings"
     accounts_list: str = "Atlas_Accounts"
-    dropdown_cache_seconds: float = 60
 
     @model_validator(mode="after")
     def _check_required(self):

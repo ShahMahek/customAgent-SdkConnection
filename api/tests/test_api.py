@@ -107,7 +107,6 @@ FAKE_LISTS = {  # rows as data._rows returns them: {column display name: text}
 @pytest.fixture(autouse=True)
 def fake_sharepoint(monkeypatch):
     """The dropdowns read SharePoint through Graph; replaced here so tests stay offline."""
-    data._cache.clear()
     monkeypatch.setattr(data, "graph_token_for", lambda user: "graph-token")
 
     async def site_id(http):
@@ -197,13 +196,13 @@ def test_graph_rows_use_column_display_names():
     assert rows == [{"MeetingId": "LO-CAL2", "Name": "ours", "Score": "12.0"}]
 
 
-def test_remembered_list_still_requires_a_valid_pass(monkeypatch):
-    assert client.get("/api/clients", headers=AUTH).status_code == 200   # list now remembered for 60 s
+def test_clients_list_requires_a_valid_pass_every_time(monkeypatch):
+    assert client.get("/api/clients", headers=AUTH).status_code == 200   # first request works
 
     def expired(user):
         raise main.HTTPException(401, "Please sign in again (invalid_grant).")
     monkeypatch.setattr(data, "graph_token_for", expired)
-    assert client.get("/api/clients", headers=AUTH).status_code == 401   # memory is not used without a valid pass
+    assert client.get("/api/clients", headers=AUTH).status_code == 401   # an expired pass is refused
 
 
 def test_sharepoint_access_denied_is_clear(monkeypatch):
